@@ -169,7 +169,33 @@ async function next() {
     document.getElementById('out').onclick = signOut;
     return;
   }
+  if (location.hash === '#password') return changePassword();
   boot();
+}
+
+// The founder's own password change (BL-12, 9 Dec 2026): reached only at
+// /console/#password, and only once fully signed in (password + code, and the
+// gate agreeing). The new password goes from this form to Auth and nowhere
+// else - no tool of ours ever sees it.
+function changePassword() {
+  show(`<p>Change your Console password</p><form id="f">
+    <label for="p1">New password (at least 12 characters)</label><input id="p1" type="password" autocomplete="new-password" minlength="12" required>
+    <label for="p2">New password again</label><input id="p2" type="password" autocomplete="new-password" minlength="12" required>
+    <button>Change password</button><button type="button" class="link" id="skip">Back to the Console</button><div class="err"></div></form>`);
+  const f = document.getElementById('f');
+  const open = () => { history.replaceState(null, '', location.pathname + location.search); boot(); };
+  document.getElementById('skip').onclick = open;
+  f.p1.focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (f.p1.value !== f.p2.value) return fail('The two passwords are not the same');
+    if (f.p1.value.length < 12) return fail('At least 12 characters, please');
+    busy(f, true);
+    const { error } = await auth.auth.updateUser({ password: f.p1.value });
+    if (error) { busy(f, false); return fail(error.message); }
+    show(`<p>Password changed. Save it in Passwords now, then open the Console.</p><form><button type="button" id="go">Open the Console</button></form>`);
+    document.getElementById('go').onclick = open;
+  };
 }
 
 // ------------------------------------------------------------ the Console
